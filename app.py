@@ -5,42 +5,69 @@ import pypdf
 
 # 1. Page Configuration
 st.set_page_config(
-    page_title="DocuMind AI",
-    page_icon="🤖",
+    page_title="DocuMind AI Workspace",
+    page_icon="🧠",
     layout="wide"
 )
 
-# 2. Custom CSS (Fixes Chat Input Text Visibility & Dark Theme Issues)
+# 2. Complete Custom UI Styling (Restoring exact modern theme & fixing text input)
 st.markdown("""
     <style>
-    /* Fix Chat Input Text & Background Visibility */
+    /* Main Background & Font Styling */
+    .stApp {
+        background-color: #0E1117;
+        color: #E0E0E0;
+    }
+    
+    /* Sidebar Styling */
+    section[data-testid="stSidebar"] {
+        background-color: #161B22;
+        border-right: 1px solid #30363D;
+    }
+    
+    /* Custom Card Containers */
+    .css-card {
+        background-color: #1F2937;
+        padding: 20px;
+        border-radius: 12px;
+        border: 1px solid #374151;
+        margin-bottom: 20px;
+    }
+
+    /* Chat Input Styling & Text Visibility Fix */
     .stChatInput textarea {
         color: #FFFFFF !important;
         background-color: #1E293B !important;
+        border: 1px solid #475569 !important;
+        border-radius: 8px !important;
     }
     
-    /* Input box placeholder text color */
     .stChatInput textarea::placeholder {
         color: #94A3B8 !important;
     }
 
-    /* Message Boxes Styling */
-    .stChatMessage {
-        border-radius: 10px;
-        padding: 10px;
-        margin-bottom: 10px;
+    /* Button Styling */
+    .stButton>button {
+        background-color: #2563EB;
+        color: white;
+        border-radius: 8px;
+        border: none;
+        transition: 0.3s;
+    }
+    .stButton>button:hover {
+        background-color: #1D4ED8;
     }
     </style>
 """, unsafe_allow_html=True)
 
-# 3. Sidebar Configuration
+# 3. Sidebar UI
 with st.sidebar:
-    st.title("📄 DocuMind AI")
-    st.write("🔒 Cloud Powered & Fast via Llama 3.3 (Groq)")
-    st.write("👨‍💻 Developed by **Muhammad Shayan**")
+    st.title("🧠 DocuMind AI")
+    st.markdown("---")
+    st.caption("🔒 Cloud Powered & Fast via Llama 3.3 (Groq)")
+    st.caption("👨‍💻 Developed by **Muhammad Shayan**")
     st.markdown("---")
     
-    # File Uploader
     uploaded_files = st.file_uploader(
         "Upload PDF documents", 
         type=["pdf"], 
@@ -62,7 +89,7 @@ if "messages" not in st.session_state:
 if "document_text" not in st.session_state:
     st.session_state.document_text = ""
 
-# 5. Extract Text from PDF Files
+# 5. PDF Processing Logic
 if uploaded_files:
     extracted_text = ""
     for uploaded_file in uploaded_files:
@@ -74,15 +101,18 @@ if uploaded_files:
             st.error(f"Error reading {uploaded_file.name}: {e}")
             
     st.session_state.document_text = extracted_text
-    st.sidebar.success(f"✅ Processed {len(uploaded_files)} Document(s)")
+    st.sidebar.success(f"✅ Loaded {len(uploaded_files)} Document(s)")
 
-# 6. Main Chat UI
-st.header("💬 Conversation")
+# 6. Main Header & Controls
+col1, col2 = st.columns([0.8, 0.2])
+with col1:
+    st.title("💬 Conversation Workspace")
+with col2:
+    if st.button("🗑️ Clear Chat", use_container_width=True):
+        st.session_state.messages = []
+        st.rerun()
 
-# Clear Chat Button
-if st.button("🗑️ Clear Chat"):
-    st.session_state.messages = []
-    st.rerun()
+st.markdown("---")
 
 # Render Past Chat Messages
 for message in st.session_state.messages:
@@ -92,12 +122,10 @@ for message in st.session_state.messages:
 # Chat Input & AI Processing
 if prompt := st.chat_input("Ask anything about your documents..."):
     
-    # Display User Message
     st.session_state.messages.append({"role": "user", "content": prompt})
     with st.chat_message("user"):
         st.markdown(prompt)
 
-    # Prepare Context Prompt for Groq
     if st.session_state.document_text:
         full_prompt = f"""
         You are an intelligent document assistant. Context from the uploaded documents is provided below.
@@ -112,11 +140,9 @@ if prompt := st.chat_input("Ask anything about your documents..."):
     else:
         full_prompt = prompt
 
-    # Generate AI Response
     with st.chat_message("assistant"):
         with st.spinner("Analyzing document & thinking..."):
             try:
-                # Updated Model Name (Llama 3.3 70B Versatile)
                 response = client.chat.completions.create(
                     messages=[{"role": "user", "content": full_prompt}],
                     model="llama-3.3-70b-versatile"
@@ -124,8 +150,6 @@ if prompt := st.chat_input("Ask anything about your documents..."):
                 
                 answer = response.choices[0].message.content
                 st.markdown(answer)
-                
-                # Save Assistant Message
                 st.session_state.messages.append({"role": "assistant", "content": answer})
                 
             except Exception as e:
